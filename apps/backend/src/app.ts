@@ -6,6 +6,7 @@ import routes from "./routes/index";
 const app = express();
 
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 // all routes
 app.use("/api", routes);

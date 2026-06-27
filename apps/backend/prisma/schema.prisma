@@ -64,7 +64,7 @@ model Permission {
   // Purchase
   // Accounts
 
-  module String
+  module String 
 
   // Action inside module
   // view
@@ -90,6 +90,18 @@ model RolePermission {
   permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
   @@id([roleId, permissionId])
+}
+
+enum PermissionModule {
+  AUTHENTICATION
+  USERS
+  ROLES
+  BRANDS
+  CATEGORIES
+  GODOWNS
+  ITEMS
+  LOTS
+  INVENTORY
 }
 
 //////////////////////////////////////////////////////////////
