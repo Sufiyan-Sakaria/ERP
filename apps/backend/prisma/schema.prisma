@@ -1,0 +1,374 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ======================================================
+// AUTHENTICATION & AUTHORIZATION
+// ======================================================
+// These models control who can log in to the ERP and
+// what they are allowed to do.
+
+model User {
+  id String @id @default(cuid())
+
+  // User Information
+  name     String
+  email    String @unique
+  password String
+
+  // Every user belongs to one role
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Role {
+  id String @id @default(cuid())
+
+  // Examples:
+  // Admin
+  // Accountant
+  // Inventory
+  // Sales
+  // Manufacturing
+  // Manager
+
+  name String @unique
+
+  users       User[]
+  permissions RolePermission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Permission {
+  id String @id @default(cuid())
+
+  // Module Name
+  // Example:
+  // Inventory
+  // Sales
+  // Purchase
+  // Accounts
+
+  module String
+
+  // Action inside module
+  // view
+  // create
+  // update
+  // delete
+
+  action String
+
+  roleLinks RolePermission[]
+
+  @@unique([module, action])
+}
+
+model RolePermission {
+  // Many-to-Many relation between
+  // Roles and Permissions
+
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+//////////////////////////////////////////////////////////////
+
+// ======================================================
+// MASTER TABLES
+// ======================================================
+// These tables rarely change.
+// They are used throughout the ERP.
+
+model Brand {
+  id String @id @default(uuid())
+
+  // Example:
+  // Gul Ahmed
+  // White Gold
+  // J.
+  // Mushk
+
+  name String @unique
+
+  items Item[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt Boolean  @default(false)
+}
+
+model Category {
+  id String @id @default(uuid())
+
+  // Example:
+  // Cotton
+  // Wash n Wear
+  // Latha
+  // Linen
+
+  name String @unique
+
+  items Item[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt Boolean  @default(false)
+}
+
+model ItemType {
+  id String @id @default(uuid())
+
+  // Determines how inventory behaves.
+
+  // Examples
+
+  // Fresh CP Bundle
+  // CP Suit
+  // Thaan
+
+  name String @unique
+
+  // Does this item store meters?
+  tracksMeters Boolean @default(false)
+
+  // Can this item be cut into suits?
+  tracksCutting Boolean @default(false)
+
+  items Item[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt Boolean  @default(false)
+}
+
+model CuttingType {
+  id String @id @default(uuid())
+
+  // Example
+
+  // 1 Piece
+  // 2 Piece
+  // 3 Piece
+
+  name String @unique
+
+  // Total meters consumed
+
+  meterValue Decimal @db.Decimal(10, 2)
+
+  suits Suit[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt Boolean  @default(false)
+}
+
+model ThaanSize {
+  id String @id @default(uuid())
+
+  // Length of one complete roll
+
+  // Example
+
+  // 9 Meter
+  // 22.5 Meter
+  // 25 Meter
+
+  meter Decimal @unique @db.Decimal(10, 2)
+
+  thaanStock ThaanStock[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt Boolean  @default(false)
+}
+
+model Godown {
+  id String @id @default(uuid())
+
+  // Warehouse Name
+
+  // Example
+
+  // Main Warehouse
+  // Shop
+  // Factory
+  // Karachi Godown
+
+  name String @unique
+
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  deletedAt Boolean    @default(false)
+  cpBundles CpBundle[]
+}
+
+//////////////////////////////////////////////////////////////
+
+// ======================================================
+// PRODUCT CATALOG
+// ======================================================
+// Item describes WHAT is sold.
+// It does NOT store stock.
+
+model Item {
+  id String @id @default(uuid())
+
+  // Example
+  // Mushk Suiting Black
+  // White Gold Cotton
+  // Latha Premium
+
+  name String
+
+  brandId    String
+  categoryId String
+  itemTypeId String
+
+  brand    Brand    @relation(fields: [brandId], references: [id])
+  category Category @relation(fields: [categoryId], references: [id])
+  itemType ItemType @relation(fields: [itemTypeId], references: [id])
+
+  // One item can be purchased many times.
+  lots Lot[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt Boolean  @default(false)
+
+  @@unique([name, brandId, categoryId])
+}
+
+//////////////////////////////////////////////////////////////
+
+// ======================================================
+// PURCHASE LOT
+// ======================================================
+// Every purchase creates one Lot.
+//
+// Different purchase prices
+// Different purchase dates
+// Different suppliers
+//
+// are stored separately.
+
+model Lot {
+  id String @id @default(uuid())
+
+  itemId String
+
+  // Supplier Batch Number
+
+  lotNumber String
+
+  // Internal ERP Code
+
+  // P-1
+  // P-2
+  // A-10
+
+  lotCode String
+
+  purchasePrice Decimal @db.Decimal(10, 2)
+
+  item Item @relation(fields: [itemId], references: [id])
+
+  // Depending on ItemType only one of these
+  // collections will usually contain data.
+
+  cpBundles  CpBundle[]
+  suits      Suit[]
+  thaanStock ThaanStock[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt Boolean  @default(false)
+}
+
+//////////////////////////////////////////////////////////////
+
+// ======================================================
+// INVENTORY TABLES
+// ======================================================
+// Actual inventory is stored here.
+// Each ItemType has its own stock model.
+
+model CpBundle {
+  id String @id @default(uuid())
+
+  lotId String
+
+  lot Lot @relation(fields: [lotId], references: [id])
+
+  // Which warehouse/store
+
+  godownId String
+  godown   Godown @relation(fields: [godownId], references: [id])
+
+  // Remaining meters
+
+  meters Decimal @db.Decimal(10, 2)
+
+  // Indicates this is leftover after cutting
+
+  isLeftover Boolean @default(false)
+
+  createdAt DateTime @default(now())
+}
+
+model Suit {
+  id String @id @default(uuid())
+
+  lotId         String
+  cuttingTypeId String
+
+  lot         Lot         @relation(fields: [lotId], references: [id])
+  cuttingType CuttingType @relation(fields: [cuttingTypeId], references: [id])
+
+  // Number of suits
+
+  quantity Int
+
+  // Total meters consumed
+
+  metersUsed Decimal @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+}
+
+model ThaanStock {
+  id String @id @default(uuid())
+
+  lotId       String
+  thaanSizeId String
+
+  lot       Lot       @relation(fields: [lotId], references: [id])
+  thaanSize ThaanSize @relation(fields: [thaanSizeId], references: [id])
+
+  // Number of complete rolls
+
+  rollCount Int
+
+  createdAt DateTime @default(now())
+}
